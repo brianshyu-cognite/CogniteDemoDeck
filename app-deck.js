@@ -14,10 +14,16 @@ async function generateDeck() {
 
   runGenSteps();
   try {
-    state.content = await generateDeckContent();
+    const [content, backdrops] = await Promise.all([
+      generateDeckContent(),
+      generateSlideBackdrops().catch(e => { console.warn('Backdrops:', e); return null; }),
+    ]);
+    state.content = content;
+    state.slideBackdrops = backdrops;
   } catch (e) {
     console.error(e);
     state.content = getFallbackContent();
+    state.slideBackdrops = null;
   }
   finishGenSteps();
   await wait(550);
@@ -36,7 +42,7 @@ function runGenSteps() {
     if (i >= steps.length-1) { clearInterval(genTimer); return; }
     steps[i].classList.remove('active'); steps[i].classList.add('done');
     i++; steps[i].classList.add('active');
-  }, 850);
+  }, 720);
 }
 function finishGenSteps() { clearInterval(genTimer); document.querySelectorAll('.gen-step').forEach(s=>{s.classList.remove('active');s.classList.add('done');}); }
 
@@ -104,11 +110,43 @@ function renderDeck() {
   document.getElementById('setup').style.display = 'none';
   document.getElementById('gen-overlay').classList.remove('show');
   document.getElementById('deck').classList.add('show');
+  applySlideBackdrops();
   goToSlide(0, true);
   updateShareUrl();
 }
 
 function cleanTitle(t){ return (t||'').replace(/^[✓✔]\s*/,''); }
+
+function ensureSlideBackdrop(slide) {
+  let wrap = slide.querySelector('.slide-backdrop');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'slide-backdrop';
+    wrap.setAttribute('aria-hidden', 'true');
+    const img = document.createElement('img');
+    img.className = 'slide-backdrop-img';
+    img.alt = '';
+    img.decoding = 'async';
+    wrap.appendChild(img);
+    slide.insertBefore(wrap, slide.firstChild);
+  }
+  return wrap.querySelector('.slide-backdrop-img');
+}
+
+function applySlideBackdrops() {
+  document.querySelectorAll('#deck-stage .slide').forEach(slide => {
+    const idx = +slide.dataset.slide;
+    const img = ensureSlideBackdrop(slide);
+    const url = (state.slideBackdrops && state.slideBackdrops[idx]) || getFallbackBackdropUrl(idx);
+    if (url && img) {
+      img.src = url;
+      slide.classList.add('has-backdrop');
+    } else if (img) {
+      img.removeAttribute('src');
+      slide.classList.remove('has-backdrop');
+    }
+  });
+}
 
 const RAND_CAUSES = [
   { n:1, cause:'Misaligned or unclear project goals', impact:'no', label:'Not our job' },
@@ -561,7 +599,7 @@ async function downloadStandalone() {
       const logoData = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logo);
       shell.querySelectorAll('img.cognite-logo').forEach(im=>im.setAttribute('src', logoData));
     }
-    const baked = { company:state.company, repName:state.repName, logoUrl:state.logoUrl, custColor:state.custColor, industry:state.industry, selectedSectors:state.selectedSectors, pains:state.pains, audience:state.audience, slideToggles:state.slideToggles, content:state.content, isDark:state.isDark };
+    const baked = { company:state.company, repName:state.repName, logoUrl:state.logoUrl, custColor:state.custColor, industry:state.industry, selectedSectors:state.selectedSectors, pains:state.pains, audience:state.audience, slideToggles:state.slideToggles, content:state.content, slideBackdrops:state.slideBackdrops, isDark:state.isDark };
     const head = shell.querySelector('head');
     const styleEl = document.createElement('style'); styleEl.textContent = css; head.appendChild(styleEl);
     const body = shell.querySelector('body');
@@ -637,7 +675,17 @@ async function init() {
         document.getElementById('gen-title').textContent = 'Preparing your experience';
         document.getElementById('gen-sub').innerHTML = 'Personalizing for <span>'+escapeHtml(state.company)+'</span>';
         runGenSteps();
-        try { state.content = await generateDeckContent(); } catch(e){ state.content = getFallbackContent(); }
+        try {
+          const [content, backdrops] = await Promise.all([
+            generateDeckContent(),
+            generateSlideBackdrops().catch(() => null),
+          ]);
+          state.content = content;
+          state.slideBackdrops = backdrops;
+        } catch (e) {
+          state.content = getFallbackContent();
+          state.slideBackdrops = null;
+        }
         finishGenSteps(); await wait(500);
         overlay.classList.remove('show');
         renderDeck();

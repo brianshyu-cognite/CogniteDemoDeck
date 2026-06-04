@@ -17,6 +17,7 @@ const state = {
   slideToggles: [true,true,true,true,true,true,true,true,true],
   isDark: false,
   content: null,
+  slideBackdrops: null,
   activeSlide: 0,
   activeTab: 0,
 };
@@ -73,15 +74,24 @@ function setCustomerColor(hex) {
 }
 
 /* ---------------- Claude helper (Vercel /api/complete) ---------------- */
-async function askClaude(prompt, fallback) {
+let _apiWarned = false;
+async function askClaude(prompt, fallback, maxTokens = 1024) {
   try {
     const res = await fetch('/api/complete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, max_tokens: 1024 }),
+      body: JSON.stringify({ prompt, max_tokens: maxTokens }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
+      if (!_apiWarned && (res.status === 404 || res.status === 503)) {
+        _apiWarned = true;
+        console.warn(
+          '[CEC Deck] /api/complete unavailable (' + res.status + '). ' +
+          'Use `npm run start` or `vercel dev` — not `npx serve`. ' +
+          (err.error || '')
+        );
+      }
       throw new Error(err.error || 'api-error');
     }
     const data = await res.json();
@@ -438,4 +448,104 @@ function getFallbackContent() {
     s7_c3_title:'Ops gets a Flow', s7_c3_body:'With automatic downtime attribution and a loop that closes without an analyst in the middle.',
     s7_one_liner:`Don't fund three separate data projects. Fund one foundation — then harvest use cases off it, each faster and cheaper than the last.`,
   };
+}
+
+/* ============================================================
+   SLIDE BACKDROPS — per-slide AI SVG scenes (company + industry)
+   ============================================================ */
+const SLIDE_BACKDROP_SPECS = [
+  { slide: 0, topic: 'The setup', scene: 'wide industrial site with two production areas (quality lab + operations line), {industry} setting' },
+  { slide: 1, topic: 'Data readiness reality check', scene: 'fragmented data silos, disconnected pipes and spreadsheets, industrial plant outline' },
+  { slide: 2, topic: 'Raw data sources', scene: 'sensors, control room, lab, ERP icons as abstract equipment silhouettes on a plant' },
+  { slide: 3, topic: 'Adding context', scene: 'connected nodes linking assets, batches, and signals — soft network over {industry} facility' },
+  { slide: 4, topic: 'Industrial knowledge graph', scene: '3D-leaning abstract graph over rotating equipment cluster, {industry}' },
+  { slide: 5, topic: 'Build on it (ML, apps, agents)', scene: 'layered digital layers over plant: model, dashboard, agent halo' },
+  { slide: 6, topic: 'Compounding payoff / timelines', scene: 'timeline motif with accelerating curves over industrial skyline' },
+  { slide: 7, topic: 'What it means', scene: 'foundation platform with multiple teams benefiting, {industry} campus' },
+  { slide: 8, topic: 'Closing', scene: 'heroic wide {industry} landscape at dusk, optimistic, no text' },
+];
+
+function svg64ToDataUrl(svg64) {
+  if (!svg64) return '';
+  try {
+    const svg = atob(svg64);
+    if (!/<svg/i.test(svg)) return '';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  } catch (e) { return ''; }
+}
+
+function backdropContextLine() {
+  const sectors = state.selectedSectors.length ? state.selectedSectors.join(', ') : state.industry;
+  const pains = state.pains.length ? painText() : 'operational efficiency';
+  const aud = state.audience.length ? audText() : 'mixed industrial stakeholders';
+  const accent = state.custColor || '#1ca587';
+  return `Company: ${state.company}. Target industry/business unit focus: ${sectors}. Pains: ${pains}. Audience: ${aud}. Brand accent color: ${accent}.`;
+}
+
+function getFallbackBackdropUrl(slideIdx) {
+  const ind = (state.industry || 'industrial').replace(/[^a-z0-9]+/gi, ' ').trim().slice(0, 40);
+  const accent = state.custColor || '#1ca587';
+  const motifs = {
+    0: `<rect width="1200" height="800" fill="#e8edf2"/><circle cx="200" cy="520" r="200" fill="${accent}" opacity="0.18"/><rect x="460" y="260" width="440" height="240" rx="28" fill="${accent}" opacity="0.12"/><path d="M60 640 L380 400 L720 480 L1140 620" stroke="${accent}" stroke-width="3" fill="none" opacity="0.28"/><path d="M200 200 L350 320 L520 180" stroke="#64748b" stroke-width="2" fill="none" opacity="0.2"/>`,
+    1: `<rect width="1200" height="800" fill="#eef1f5"/><rect x="100" y="140" width="220" height="160" rx="10" fill="#94a3b8" opacity="0.22"/><rect x="400" y="200" width="200" height="140" rx="10" fill="#94a3b8" opacity="0.26"/><rect x="680" y="160" width="240" height="180" rx="10" fill="#94a3b8" opacity="0.18"/><path d="M180 340 L500 280 L820 360" stroke="#64748b" stroke-width="2" opacity="0.3" stroke-dasharray="10 12"/>`,
+    2: `<rect width="1200" height="800" fill="#edf2f7"/><circle cx="280" cy="380" r="140" fill="${accent}" opacity="0.16"/><circle cx="680" cy="340" r="110" fill="${accent}" opacity="0.2"/><circle cx="980" cy="460" r="85" fill="${accent}" opacity="0.14"/><path d="M120 620 L1080 620" stroke="${accent}" opacity="0.25" stroke-width="4"/><rect x="500" y="120" width="200" height="80" rx="6" fill="#64748b" opacity="0.12"/>`,
+    3: `<rect width="1200" height="800" fill="#ecf4f2"/><circle cx="380" cy="390" r="12" fill="${accent}" opacity="0.45"/><circle cx="580" cy="310" r="12" fill="${accent}" opacity="0.45"/><circle cx="780" cy="440" r="12" fill="${accent}" opacity="0.45"/><line x1="380" y1="390" x2="580" y2="310" stroke="${accent}" opacity="0.28" stroke-width="2"/><line x1="580" y1="310" x2="780" y2="440" stroke="${accent}" opacity="0.28" stroke-width="2"/><ellipse cx="600" cy="520" rx="280" ry="120" fill="none" stroke="${accent}" opacity="0.15" stroke-width="2"/>`,
+    4: `<rect width="1200" height="800" fill="#eaf0f8"/><ellipse cx="600" cy="420" rx="340" ry="220" fill="none" stroke="${accent}" opacity="0.22" stroke-width="2"/><circle cx="460" cy="370" r="32" fill="${accent}" opacity="0.2"/><circle cx="620" cy="350" r="24" fill="${accent}" opacity="0.24"/><circle cx="720" cy="450" r="28" fill="${accent}" opacity="0.22"/>`,
+    5: `<rect width="1200" height="800" fill="#edf5f2"/><rect x="180" y="520" width="840" height="12" fill="${accent}" opacity="0.2"/><rect x="260" y="400" width="680" height="10" fill="${accent}" opacity="0.26"/><rect x="340" y="280" width="520" height="8" fill="${accent}" opacity="0.32"/><circle cx="600" cy="180" r="60" fill="${accent}" opacity="0.1"/>`,
+    6: `<rect width="1200" height="800" fill="#f0f2f6"/><path d="M100 640 Q380 500 600 520 T1100 400" fill="none" stroke="${accent}" stroke-width="5" opacity="0.28"/><path d="M100 680 Q450 600 650 580 T1100 480" fill="none" stroke="${accent}" stroke-width="3" opacity="0.18"/><line x1="200" y1="700" x2="1000" y2="700" stroke="#94a3b8" opacity="0.2" stroke-width="2"/>`,
+    7: `<rect width="1200" height="800" fill="#ecf3f1"/><path d="M80 660 L600 220 L1120 660 Z" fill="${accent}" opacity="0.14"/><circle cx="600" cy="440" r="160" fill="${accent}" opacity="0.1"/><rect x="320" y="480" width="160" height="100" rx="8" fill="${accent}" opacity="0.08"/><rect x="720" y="480" width="160" height="100" rx="8" fill="${accent}" opacity="0.08"/>`,
+    8: `<rect width="1200" height="800" fill="url(#g)"/><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d4ebe4"/><stop offset="1" stop-color="#dde4f5"/></linearGradient></defs><path d="M0 500 Q320 360 600 440 T1200 380 L1200 800 L0 800Z" fill="${accent}" opacity="0.2"/><circle cx="900" cy="200" r="120" fill="${accent}" opacity="0.08"/>`,
+  };
+  const body = motifs[slideIdx] || motifs[0];
+  const label = `<text x="600" y="760" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8" opacity="0.35">${ind}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">${body}${label}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+async function generateBackdropBatch(batch) {
+  const ctx = backdropContextLine();
+  const items = batch.map(b => ({
+    slide: b.slide,
+    topic: b.topic,
+    scene: b.scene.replace(/\{industry\}/g, state.industry || 'industrial operations'),
+  }));
+  const prompt = `${ctx}
+
+Generate subtle BACKGROUND illustrations (one per slide) for a Cognite sales deck.
+Each is shown at ~18% opacity behind UI — minimalist, soft, NO text, NO logos, NO people faces. Use medium-contrast shapes (not invisible washes).
+Use the brand accent sparingly. Prefer line-art / soft shapes / light gradients. viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice".
+
+Slides:
+${items.map(i => `- slide ${i.slide} (${i.topic}): ${i.scene}`).join('\n')}
+
+Return ONLY raw JSON array (no markdown):
+[{"slide":0,"svg64":"<entire SVG base64-encoded>"}, ...]
+Keep each SVG under 4KB decoded — simple paths only.`;
+
+  const parsed = extractJSON(await askClaude(prompt, '[]', 4096));
+  const out = {};
+  if (!Array.isArray(parsed)) return out;
+  parsed.forEach(row => {
+    if (row == null || row.slide == null) return;
+    const url = svg64ToDataUrl(row.svg64);
+    if (url) out[row.slide] = url;
+  });
+  return out;
+}
+
+async function generateSlideBackdrops() {
+  const batches = [
+    SLIDE_BACKDROP_SPECS.slice(0, 3),
+    SLIDE_BACKDROP_SPECS.slice(3, 6),
+    SLIDE_BACKDROP_SPECS.slice(6, 9),
+  ];
+  const merged = {};
+  const results = await Promise.all(
+    batches.map(batch => generateBackdropBatch(batch).catch(() => ({})))
+  );
+  results.forEach(part => Object.assign(merged, part));
+  for (let i = 0; i < 9; i++) {
+    if (!merged[i]) merged[i] = getFallbackBackdropUrl(i);
+  }
+  return merged;
 }

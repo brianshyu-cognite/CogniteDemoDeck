@@ -661,7 +661,41 @@ body:has(#deck.show) {
   z-index: 1;
 }
 
+.slide-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.slide-backdrop-img {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.22;
+  filter: saturate(0.88) contrast(1.02);
+  transition: opacity 0.5s ease;
+}
+.slide-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 92% 78% at 50% 42%, transparent 0%, var(--bg) 82%);
+  opacity: 0.38;
+  pointer-events: none;
+}
+[data-theme="dark"] .slide-backdrop-img {
+  opacity: 0.28;
+  filter: saturate(0.75) brightness(0.95);
+}
+[data-theme="dark"] .slide-backdrop::after { opacity: 0.32; }
+
 .slide-inner {
+  position: relative;
+  z-index: 1;
   max-width: 1120px;
   height: 100%;
   margin: 0 auto;

@@ -12,15 +12,21 @@ Build a tailored, interactive Cognite product story for any customer. The setup 
 
 ### Local development
 
+**Important:** Do not use `npx serve` — it cannot run `/api/complete` (you will get 404s and no AI backdrops/copy).
+
+```bash
+cp .env.example .env.local   # add your ANTHROPIC_API_KEY
+npm run start                # static files + API on http://localhost:3000
+```
+
+Or with Vercel CLI:
+
 ```bash
 npm i -g vercel
-cp .env.example .env.local   # add your ANTHROPIC_API_KEY
 vercel dev
 ```
 
-Open the URL Vercel prints (usually `http://localhost:3000`).
-
-Without an API key, the app still runs using built-in fallback copy — AI steps (logo metadata, sector detection, tailored slides) will use defaults instead of live generation.
+Without an API key, the app still runs using built-in fallback copy and geometric slide backdrops — AI steps will use defaults instead of live generation.
 
 ## Project layout
 
@@ -38,6 +44,7 @@ Legacy source folders (`Scripts/`, `Stylesheets/`, `Pages/`, `Folders/`) are kep
 
 - **4-step setup** — customer name, logo pick/upload, industry & pains, review toggles
 - **AI tailoring** — company-specific copy, knowledge graph labels, use-case tabs
+- **Per-slide backdrops** — subtle AI-generated SVG scenes per slide (company + targeted industry/business unit); fallbacks if generation fails
 - **Shareable links** — URL hash encodes inputs; opening the link regenerates the deck
 - **Download HTML** — offline standalone package with baked content
 - **Light / dark** presentation themes
