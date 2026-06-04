@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.local
+.vercel
+node_modules
+public/_body-fragment.html
+screenshots-review/
+screenshots-review-768/
+package-lock.json

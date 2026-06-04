@@ -1,0 +1,13 @@
+{
+  "name": "cec-deck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-personalized Cognite sales walkthrough builder",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Build a tailored, interactive Cognite sales walkthrough for any customer — personalized with AI.">
+  <title>Cognite · Tailored Sales Experience</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/assets/cognite-logomark-favicon.png" type="image/png" sizes="660x660">
+  <link rel="apple-touch-icon" href="/assets/cognite-logomark-favicon.png">
+</head>
+<body>
+<div id="app">
+
+  <!-- ========================================================
+       SETUP FLOW
+  ========================================================= -->
+  <section id="setup">
+    <!-- Left rail -->
+    <aside class="setup-rail">
+      <div class="rail-aura"></div>
+      <div class="rail-aura two"></div>
+      <div class="rail-head">
+        <img class="cognite-logo rail-logo" src="/assets/cognite-logo-white.svg" alt="Cognite">
+        <h1 class="rail-kicker">Build a walkthrough they'll <em>actually remember.</em></h1>
+        <p class="rail-sub">Generate a tailored, interactive product story for a specific customer — then share it as a link they can open on their own.</p>
+      </div>
+      <nav class="rail-steps" id="rail-steps">
+        <div class="rail-step" data-step="0"><span class="rs-dot">1</span><span class="rs-label">Customer</span></div>
+        <div class="rail-step" data-step="1"><span class="rs-dot">2</span><span class="rs-label">Logo</span></div>
+        <div class="rail-step" data-step="2"><span class="rs-dot">3</span><span class="rs-label">Context</span></div>
+        <div class="rail-step" data-step="3"><span class="rs-dot">4</span><span class="rs-label">Review &amp; generate</span></div>
+      </nav>
+    </aside>
+
+    <!-- Right panel -->
+    <div class="setup-main">
+      <div class="setup-topbar">
+        <img class="cognite-logo" src="/assets/cognite-logo-white.svg" alt="Cognite">
+        <div class="tb-right">
+          <button class="icon-btn" id="theme-btn-setup" title="Toggle theme" onclick="toggleTheme()"></button>
+        </div>
+      </div>
+
+      <div class="setup-panel">
+
+        <!-- STEP 0 — Customer -->
+        <div class="step-pane" id="step-0">
+          <div class="eyebrow step-eyebrow">Step 1 / 4 · Customer</div>
+          <h2 class="step-title">Who are we building this for?</h2>
+          <p class="step-desc">Enter the customer's company. We'll find their logo, detect their industry, and tailor every slide to what they care about.</p>
+          <div class="field">
+            <label class="field-label" for="company-input">Customer company</label>
+            <input class="field-input" id="company-input" type="text" placeholder="e.g. SLB, Aker BP, Celanese…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="rep-input">Your name <span style="text-transform:none;letter-spacing:0;opacity:.6">(optional — shown on the cover)</span></label>
+            <input class="field-input" id="rep-input" type="text" placeholder="e.g. Jordan Reyes" autocomplete="off">
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="step0-next" onclick="startLogoSearch()">Find their logo <span data-icon="arrow"></span></button>
+          </div>
+        </div>
+
+        <!-- STEP 1 — Logo -->
+        <div class="step-pane hidden" id="step-1">
+          <div class="eyebrow step-eyebrow">Step 2 / 4 · Logo</div>
+          <h2 class="step-title" id="logo-title">Finding logos…</h2>
+          <p class="step-desc" id="logo-sub">Searching the web for the right mark.</p>
+
+          <div class="logo-loading hidden" id="logo-loading">
+            <span class="gs-spin" style="width:16px;height:16px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;display:inline-block;"></span>
+            <span id="logo-loading-text">Searching for logo…</span>
+          </div>
+
+          <div class="logo-grid hidden" id="logo-grid"></div>
+
+          <label class="dropzone" id="dropzone">
+            <span data-icon="upload"></span>
+            <span>Have a better version? <strong style="color:var(--fg)">Upload an SVG or PNG</strong></span>
+            <input type="file" id="logo-file" accept="image/*" hidden="">
+          </label>
+
+          <div class="btn-row">
+            <button class="btn btn-ghost" onclick="goToStep(0)"><span data-icon="back"></span> Back</button>
+            <div class="spacer"></div>
+            <button class="btn btn-text" onclick="skipLogo()">Skip</button>
+            <button class="btn btn-primary" id="logo-next" disabled="" onclick="goToStep(2)">Continue <span data-icon="arrow"></span></button>
+          </div>
+        </div>
+
+        <!-- STEP 2 — Context -->
+        <div class="step-pane hidden" id="step-2">
+          <div class="eyebrow step-eyebrow">Step 3 / 4 · Context</div>
+          <h2 class="step-title">What matters to <em id="ctx-company">them</em>?</h2>
+          <p class="step-desc">We pre-selected what we know. Adjust anything — the deck rewrites itself around these.</p>
+
+          <!-- Sectors -->
+          <div class="field">
+            <label class="field-label">Industry &amp; sectors
+              <span class="loading-inline hidden" id="sector-loading"><span class="gs-spin" style="width:11px;height:11px;border:1.5px solid var(--accent);border-top-color:transparent;border-radius:50%;display:inline-block;"></span> detecting…</span>
+            </label>
+            <div class="pill-wrap" id="sector-pills">
+              <span class="loading-inline" id="sector-placeholder">Loading sectors…</span>
+            </div>
+          </div>
+
+          <!-- Pain points -->
+          <div class="field">
+            <label class="field-label">Top pain points</label>
+            <div class="card-grid" id="pain-grid"></div>
+            <textarea class="field-area" id="pain-extra" placeholder="Anything else on their mind? (optional)" style="margin-top:12px;"></textarea>
+          </div>
+
+          <!-- Audience -->
+          <div class="field">
+            <label class="field-label">Who's in the room</label>
+            <div class="pill-wrap" id="audience-pills"></div>
+            <textarea class="field-area" id="audience-extra" placeholder="Anything else about the audience? (optional)" style="margin-top:12px;"></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-ghost" onclick="goToStep(1)"><span data-icon="back"></span> Back</button>
+            <div class="spacer"></div>
+            <button class="btn btn-primary" onclick="goToStep(3)">Review <span data-icon="arrow"></span></button>
+          </div>
+        </div>
+
+        <!-- STEP 3 — Review -->
+        <div class="step-pane hidden" id="step-3">
+          <div class="eyebrow step-eyebrow">Step 4 / 4 · Review</div>
+          <h2 class="step-title">Your walkthrough</h2>
+          <p class="step-desc">Eight chapters, tailored to <strong id="review-company" style="color:var(--fg)">them</strong>. Toggle off anything you won't need.</p>
+          <div class="review-list" id="review-list"></div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" onclick="goToStep(2)"><span data-icon="back"></span> Back</button>
+            <div class="spacer"></div>
+            <button class="btn btn-primary" onclick="generateDeck()"><span data-icon="sparkle"></span> Generate experience</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       GENERATING OVERLAY
+  ========================================================= -->
+  <section id="gen-overlay">
+    <div class="gen-orb">
+      <span class="orb-ring"></span>
+      <span class="orb-ring r2"></span>
+      <span class="cog-logomark" id="gen-mark"></span>
+    </div>
+    <div>
+      <div class="gen-title" id="gen-title">Tailoring the experience</div>
+      <div class="gen-sub" id="gen-sub">Building a walkthrough for <span id="gen-company">your customer</span></div>
+    </div>
+    <div class="gen-steps" id="gen-steps">
+      <div class="gen-step" data-gs="0"><span class="gs-dot"><span class="gs-spin"></span><span data-icon="check"></span></span><span>Reading their industry &amp; priorities</span></div>
+      <div class="gen-step" data-gs="1"><span class="gs-dot"><span class="gs-spin"></span><span data-icon="check"></span></span><span>Mapping their data landscape</span></div>
+      <div class="gen-step" data-gs="2"><span class="gs-dot"><span class="gs-spin"></span><span data-icon="check"></span></span><span>Wiring the knowledge graph</span></div>
+      <div class="gen-step" data-gs="3"><span class="gs-dot"><span class="gs-spin"></span><span data-icon="check"></span></span><span>Writing the use cases</span></div>
+      <div class="gen-step" data-gs="4"><span class="gs-dot"><span class="gs-spin"></span><span data-icon="check"></span></span><span>Assembling the deck</span></div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       DECK
+  ========================================================= -->
+  <main id="deck">
+    <!-- Nav -->
+    <nav class="deck-nav">
+      <img class="cognite-logo" src="/assets/cognite-logo-white.svg" alt="Cognite">
+      <span class="nav-divider"></span>
+      <div class="nav-cust">
+        <img id="nav-cust-logo" class="hidden" alt="">
+        <span class="nc-name" id="nav-cust-name">Customer</span>
+      </div>
+      <span class="nav-spacer"></span>
+      <span class="nav-counter" id="nav-counter">01 / 08</span>
+      <button class="icon-btn" id="theme-btn-deck" title="Toggle theme" onclick="toggleTheme()"></button>
+      <button class="btn btn-ghost btn-sm" onclick="openShareModal()"><span data-icon="share"></span> Share</button>
+    </nav>
+    <div class="deck-progress"><div class="dp-fill" id="dp-fill"></div></div>
+
+    <!-- Stage -->
+    <div class="deck-stage" id="deck-stage">
+
+      <!-- SLIDE 0 -->
+      <section class="slide" data-screen-label="00" data-slide="0">
+        <div class="slide-inner">
+          <span class="slide-badge reveal" style="animation-delay:.05s"><span class="sb-num">00</span> · The setup</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">One data foundation.<br><span class="hl">Every use case gets cheaper.</span></h2>
+          <p class="slide-lead reveal" id="s0-body" style="animation-delay:.2s"></p>
+          <div class="uc-grid">
+            <div class="uc-card reveal" id="s0-uca" style="animation-delay:.3s">
+              <div class="uc-head"><span class="tag nordic" id="s0-uca-tag">QUALITY</span><span class="uc-letter">USE CASE A</span></div>
+              <div class="uc-title" id="s0-uca-title"></div>
+              <div class="uc-body" id="s0-uca-body"></div>
+              <div class="uc-owner"><span data-icon="user"></span><span id="s0-uca-owner"></span></div>
+            </div>
+            <div class="uc-card reveal" id="s0-ucb" style="animation-delay:.4s;--bar-color:var(--fjord-550)">
+              <div class="uc-head"><span class="tag fjord" id="s0-ucb-tag">PERFORMANCE</span><span class="uc-letter">USE CASE B</span></div>
+              <div class="uc-title" id="s0-ucb-title"></div>
+              <div class="uc-body" id="s0-ucb-body"></div>
+              <div class="uc-owner"><span data-icon="user"></span><span id="s0-ucb-owner"></span></div>
+            </div>
+          </div>
+          <div class="insight reveal" id="s0-insight" style="animation-delay:.5s"></div>
+        </div>
+      </section>
+
+      <!-- SLIDE 1 -->
+      <section class="slide" data-screen-label="01" data-slide="1">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">01</span> · The reality check</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">Most AI projects don't fail on the model.<br><span class="hl">They fail on the data.</span></h2>
+          <div class="stat-grid">
+            <div class="stat-card crit reveal" style="animation-delay:.2s"><div class="stat-num" data-count="80" data-suffix="%+">80%+</div><div class="stat-desc">of AI project time is spent finding, cleaning &amp; organizing data</div><div class="stat-src">Forbes / IDC</div></div>
+            <div class="stat-card crit reveal" style="animation-delay:.28s"><div class="stat-num" data-count="95" data-suffix="%">95%</div><div class="stat-desc">of industrial pilots never scale into production</div><div class="stat-src">McKinsey</div></div>
+            <div class="stat-card warn reveal" style="animation-delay:.36s"><div class="stat-num" data-count="42" data-suffix="%">42%</div><div class="stat-desc">of companies abandoned most AI initiatives in 2024</div><div class="stat-src">S&amp;P Global</div></div>
+            <div class="stat-card warn reveal" style="animation-delay:.44s"><div class="stat-num" data-count="60" data-suffix="%">60%</div><div class="stat-desc">cite poor data quality as the top barrier to AI</div><div class="stat-src">RAND</div></div>
+          </div>
+          <div class="rand-table reveal" style="animation-delay:.5s" id="rand-table"></div>
+          <div class="insight reveal" style="animation-delay:.6s"><strong>The honest version:</strong> a contextualized data foundation directly fixes the data-readiness and reuse failures — it doesn't fix unclear goals or wrong infrastructure choices. We're precise about what we solve.</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 2 -->
+      <section class="slide" data-screen-label="02" data-slide="2">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">02</span> · Raw data comes in</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">The plant already <span class="hl">produces</span> the data.</h2>
+          <p class="slide-lead reveal" id="s2-body" style="animation-delay:.2s"></p>
+          <div class="source-grid" id="source-grid"></div>
+          <div class="source-foot reveal" style="animation-delay:.6s"><span data-icon="layers"></span> Six systems, six formats. Right now, they don't know about each other.</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 3 -->
+      <section class="slide" data-screen-label="03" data-slide="3">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">03</span> · Add context</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">Raw data becomes <span class="hl">connected data.</span></h2>
+          <div class="kg-wrap reveal" style="animation-delay:.2s">
+            <div class="kg-canvas" id="kg-canvas-3"><div class="kg-grid-bg"></div><svg class="kg-svg" id="kg-svg-3"></svg></div>
+            <div class="kg-legend" id="kg-legend-3"></div>
+            <div class="kg-hint"><span data-icon="cursor"></span> Tap a node to trace its connections — documents, time series, 3D models and more.</div>
+          </div>
+          <div class="insight reveal" style="animation-delay:.3s"><strong>A number becomes a fact.</strong> "Temperature 184°C" alone means nothing. Tied to its asset, its batch, its spec and the operator's notes — it becomes something a model, an app or an engineer can actually trust.</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 4 -->
+      <section class="slide" data-screen-label="04" data-slide="4">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">04</span> · Build the data model</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">The Industrial Knowledge <span class="hl">Graph.</span></h2>
+          <div class="kg-wrap reveal" style="animation-delay:.2s">
+            <div class="kg-canvas" id="kg-canvas-4"><div class="kg-grid-bg"></div><svg class="kg-svg" id="kg-svg-4"></svg></div>
+            <div class="kg-legend" id="kg-legend-4"></div>
+            <div class="kg-hint"><span data-icon="cursor"></span> Drag to rotate the model — it spins on its own when you let go.</div>
+          </div>
+          <div class="insight reveal" style="animation-delay:.3s"><strong>A data lake stores everything and answers nothing.</strong> The knowledge graph keeps the meaning — so any team, model or agent can ask a question and get an answer that's already in context.</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 5 -->
+      <section class="slide" data-screen-label="05" data-slide="5">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">05</span> · Build on it — three ways</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">Now the foundation <span class="hl">pays off.</span></h2>
+          <div class="tabs">
+            <button class="tab active" data-tab="0" onclick="selectTab(0)"><div class="t-kicker">Machine learning</div><div class="t-title" id="tab0-title">Predictive model</div><div class="t-desc" id="tab0-desc"></div></button>
+            <button class="tab" data-tab="1" onclick="selectTab(1)"><div class="t-kicker">App · Cognite Flows</div><div class="t-title" id="tab1-title">Operations app</div><div class="t-desc" id="tab1-desc"></div></button>
+            <button class="tab" data-tab="2" onclick="selectTab(2)"><div class="t-kicker">Agent · Atlas AI</div><div class="t-title">Ask-anything agent</div><div class="t-desc">Grounded answers across every source, with citations.</div></button>
+          </div>
+          <div class="compare">
+            <div class="compare-col trad">
+              <h4><span class="hicon"><span data-icon="clock"></span></span> The traditional way</h4>
+              <div id="trad-items"></div>
+            </div>
+            <div class="compare-col cog">
+              <h4><span class="hicon cog-logomark" id="cmp-mark"></span> With Cognite</h4>
+              <div id="cog-items"></div>
+            </div>
+          </div>
+          <div class="cmp-stat-row">
+            <div class="cmp-stat trad reveal" style="animation-delay:.3s"><div class="cs-num">~80%</div><div class="cs-label">of effort spent on data wrangling, the traditional way</div></div>
+            <div class="cmp-stat cog reveal" style="animation-delay:.38s"><div class="cs-num">Days</div><div class="cs-label">to a first working model on the foundation</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 6 -->
+      <section class="slide" data-screen-label="06" data-slide="6">
+        <div class="slide-inner">
+          <span class="slide-badge reveal"><span class="sb-num">06</span> · The compounding payoff</span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">Why the second use case is <span class="hl">nearly free.</span></h2>
+          <div class="chart-wrap">
+            <div class="chart-col trad reveal" style="animation-delay:.2s">
+              <div class="cc-head"><div class="cc-title">Three projects, from scratch</div><div class="cc-total" data-count="16" data-suffix="mo">16mo</div></div>
+              <div id="trad-bars"></div>
+            </div>
+            <div class="chart-col cog reveal" style="animation-delay:.3s">
+              <div class="cc-head"><div class="cc-title">Three use cases, one foundation</div><div class="cc-total" data-count="6" data-suffix="mo">6mo</div></div>
+              <div id="cog-bars"></div>
+            </div>
+          </div>
+          <div class="chart-caption reveal" id="chart-caption" style="animation-delay:.46s">Each phase below uses the same 16‑month axis — hover for detail.</div>
+          <div class="insight reveal" style="animation-delay:.5s"><strong>The J-curve.</strong> The foundation costs more upfront than a single point solution. Then every use case after it gets faster and cheaper — because the expensive part, the contextualized data, is already built.</div>
+        </div>
+      </section>
+
+      <!-- SLIDE 7 -->
+      <section class="slide" data-screen-label="07" data-slide="7">
+        <div class="slide-inner">
+          <span class="slide-badge reveal" id="s7-label-wrap"><span class="sb-num">07</span> · <span id="s7-label">What it means</span></span>
+          <h2 class="slide-title reveal" style="animation-delay:.12s">From data exhaust to a <span class="hl">reusable asset.</span></h2>
+          <p class="slide-lead reveal" id="s7-body" style="animation-delay:.2s"></p>
+          <div class="wrap-grid">
+            <div class="outcome-list reveal" style="animation-delay:.3s">
+              <div class="outcome"><span class="o-ic" id="o0"><span data-icon="check"></span></span><div><div class="o-title">Raw data, contextualized once</div><div class="o-desc">Built a single time — not re-integrated for every project.</div></div></div>
+              <div class="outcome"><span class="o-ic"><span data-icon="check"></span></span><div><div class="o-title" id="s7-c2-title">QA gets a model</div><div class="o-desc" id="s7-c2-body"></div></div></div>
+              <div class="outcome"><span class="o-ic"><span data-icon="check"></span></span><div><div class="o-title" id="s7-c3-title">Ops gets a Flow</div><div class="o-desc" id="s7-c3-body"></div></div></div>
+              <div class="outcome"><span class="o-ic"><span data-icon="check"></span></span><div><div class="o-title">Everyone gets an agent</div><div class="o-desc">Grounded, cited answers across every connected source.</div></div></div>
+              <div class="outcome"><span class="o-ic"><span data-icon="check"></span></span><div><div class="o-title">The next use case is cheaper</div><div class="o-desc">Each one harvests the foundation instead of rebuilding it.</div></div></div>
+            </div>
+            <div class="oneliner-card reveal" style="animation-delay:.42s">
+              <div class="ol-kicker">The one-line argument</div>
+              <div class="ol-quote" id="s7-one-liner"></div>
+              <div class="ol-metrics">
+                <div class="olm"><div class="olm-n">1×</div><div class="olm-l">integration tax</div></div>
+                <div class="olm"><div class="olm-n">3+</div><div class="olm-l">use cases</div></div>
+                <div class="olm"><div class="olm-n">Days</div><div class="olm-l">to the next</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SLIDE 8 — CLOSING -->
+      <section class="slide closing-slide" data-screen-label="08" data-slide="8">
+        <div class="closing-aura"></div>
+        <div class="closing-aura two"></div>
+        <div class="slide-inner closing-inner">
+          <img class="cognite-logo closing-logo reveal" src="/assets/cognite-logo-white.svg" alt="Cognite">
+          <span class="slide-badge reveal" style="animation-delay:.08s"><span class="sb-num">08</span> · <span id="close-kicker">In closing</span></span>
+          <h2 class="closing-title reveal" style="animation-delay:.16s">Let's turn <span class="hl" id="close-company">their</span> data<br>into a reusable asset.</h2>
+          <p class="closing-lead reveal" style="animation-delay:.24s">One foundation, built once. Every use case after it lands faster and cheaper than the last — reliability, safety, quality and optimization, all on the same contextualized data.</p>
+          <div class="closing-meta reveal" style="animation-delay:.32s">
+            <div class="cm-item"><span class="cm-label">Prepared for</span><span class="cm-val" id="close-customer">Customer</span></div>
+            <div class="cm-sep"></div>
+            <div class="cm-item"><span class="cm-label">By</span><span class="cm-val" id="close-rep">Your Cognite team</span></div>
+          </div>
+          <div class="closing-actions reveal" style="animation-delay:.4s">
+            <button class="btn btn-primary" onclick="openShareModal()"><span data-icon="share"></span> Share this walkthrough</button>
+            <button class="btn btn-ghost" onclick="goToSlide(0)"><span data-icon="back"></span> Start over</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+    <footer class="deck-foot">
+      <button class="btn btn-ghost btn-sm" id="btn-back" onclick="changeSlide(-1)"><span data-icon="back"></span> Back</button>
+      <div class="foot-dots" id="foot-dots"></div>
+      <button class="btn btn-primary btn-sm" id="btn-next" onclick="changeSlide(1)">Next <span data-icon="arrow"></span></button>
+    </footer>
+  </main>
+
+  <!-- ========================================================
+       SHARE MODAL
+  ========================================================= -->
+  <div id="share-modal" onclick="handleShareModalClick(event)">
+    <div class="share-card">
+      <div class="sc-head">
+        <div>
+          <div class="sc-title">Share this walkthrough</div>
+          <div class="sc-sub" id="share-sub">A link tailored to your customer — it opens straight into their personalized story.</div>
+        </div>
+        <button class="icon-btn" onclick="closeShareModal()"><span data-icon="close"></span></button>
+      </div>
+      <div class="share-url" id="share-url"></div>
+      <div class="share-actions">
+        <button class="btn btn-primary" id="copy-btn" onclick="copyUrl()"><span data-icon="link"></span> Copy link</button>
+        <button class="btn btn-ghost" onclick="downloadStandalone()"><span data-icon="download"></span> Download HTML</button>
+      </div>
+      <div class="share-note"><span data-icon="info"></span><span>The link carries only the inputs — the customer's browser rebuilds the tailored deck fresh when they open it.</span></div>
+    </div>
+  </div>
+
+  <div id="toast"><span data-icon="check"></span><span id="toast-msg">Copied</span></div>
+
+</div>
+
+
+
+
+
+
+  <script src="/icons.js"></script>
+  <script src="/app-core.js"></script>
+  <script src="/app-deck.js"></script>
+  <script src="/graph.js"></script>
+</body>
+</html>
